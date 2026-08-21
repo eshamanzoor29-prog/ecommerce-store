@@ -82,63 +82,102 @@ export default function CheckoutPage({
   // PLACE ORDER
   // ========================================
 
-  const handleSubmit = (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
-    e.preventDefault();
+ const handleSubmit = async (
+  e: React.FormEvent<HTMLFormElement>
+) => {
+  e.preventDefault();
 
-    if (!product) {
-      return;
+  if (!product) return;
+
+  // CREDIT / DEBIT CARD
+  if (form.payment === "Credit / Debit Card") {
+    try {
+      const response = await fetch(
+        "/api/create-checkout-session",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            cart: [
+              {
+                title: product.title,
+                price: product.price,
+                quantity: 1,
+              },
+            ],
+            customer: {
+              name: form.name,
+              email: form.email,
+              phone: form.phone,
+              address: form.address,
+              city: form.city,
+            },
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Unable to start payment"
+        );
+      }
+
+      if (!data.url) {
+        throw new Error(
+          "Stripe Checkout URL not received"
+        );
+      }
+
+      window.location.href = data.url;
+    } catch (error) {
+      console.error("Payment Error:", error);
+      alert("Unable to start payment. Please try again.");
     }
 
-    // Generate Order ID
-    const orderId =
-      "ORD-" +
-      Math.floor(100000 + Math.random() * 900000);
+    return;
+  }
 
-    // Create order object
-    const order = {
-      orderId,
+  // CASH ON DELIVERY
+  const orderId =
+    "ORD-" +
+    Math.floor(100000 + Math.random() * 900000);
 
-      name: form.name,
-      email: form.email,
-      phone: form.phone,
-      address: form.address,
-      city: form.city,
-      payment: form.payment,
-
-      productId: product.id,
-      productTitle: product.title,
-      quantity: 1,
-      total: product.price,
-
-      orderDate: new Date().toISOString(),
-      status: "Order Placed",
-    };
-
-    // Save last order
-    localStorage.setItem(
-      "lastOrder",
-      JSON.stringify(order)
-    );
-
-    // Save all orders
-    const existingOrders = JSON.parse(
-      localStorage.getItem("orders") || "[]"
-    );
-
-    localStorage.setItem(
-      "orders",
-      JSON.stringify([
-        ...existingOrders,
-        order,
-      ])
-    );
-
-    // Go to success page
-    window.location.href = "/order-success";
+  const order = {
+    orderId,
+    name: form.name,
+    email: form.email,
+    phone: form.phone,
+    address: form.address,
+    city: form.city,
+    payment: form.payment,
+    productId: product.id,
+    productTitle: product.title,
+    quantity: 1,
+    total: product.price,
+    orderDate: new Date().toISOString(),
+    status: "Order Placed",
   };
 
+  localStorage.setItem(
+    "lastOrder",
+    JSON.stringify(order)
+  );
+
+  const existingOrders = JSON.parse(
+    localStorage.getItem("orders") || "[]"
+  );
+
+  localStorage.setItem(
+    "orders",
+    JSON.stringify([...existingOrders, order])
+  );
+
+  window.location.href = "/order-success";
+};
   // ========================================
   // LOADING
   // ========================================

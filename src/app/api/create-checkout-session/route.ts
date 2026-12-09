@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(
-  process.env.STRIPE_SECRET_KEY!
-);
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 export async function POST(req: Request) {
   try {
@@ -36,50 +34,51 @@ export async function POST(req: Request) {
               name: item.title,
             },
 
-            unit_amount: Math.round(
-              item.price * 100
-            ),
+            unit_amount: Math.round(item.price * 100),
           },
 
           quantity: item.quantity,
         })
       );
 
-    const session =
-      await stripe.checkout.sessions.create({
-        mode: "payment",
+    // ✅ Safe base URL: uses env var if it already has a scheme,
+    // otherwise builds one from the request headers as a fallback.
+    let baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
-        line_items: lineItems,
+    if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
+      const host = req.headers.get("host");
+      const protocol = host?.includes("localhost") ? "http" : "https";
+      baseUrl = `${protocol}://${host}`;
+    }
 
-        customer_email: customer.email,
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
 
-        metadata: {
-          name: customer.name,
-          phone: customer.phone,
-          address: customer.address,
-          city: customer.city,
-        },
+      line_items: lineItems,
 
-        success_url:
-          `${process.env.NEXT_PUBLIC_BASE_URL}/order-success?session_id={CHECKOUT_SESSION_ID}`,
+      customer_email: customer.email,
 
-        cancel_url:
-          `${process.env.NEXT_PUBLIC_BASE_URL}/checkout/cart`,
-      });
+      metadata: {
+        name: customer.name,
+        phone: customer.phone,
+        address: customer.address,
+        city: customer.city,
+      },
+
+      success_url: `${baseUrl}/order-success?session_id={CHECKOUT_SESSION_ID}`,
+
+      cancel_url: `${baseUrl}/checkout/cart`,
+    });
 
     return NextResponse.json({
       url: session.url,
     });
   } catch (error) {
-    console.error(
-      "Stripe Checkout Error:",
-      error
-    );
+    console.error("Stripe Checkout Error:", error);
 
     return NextResponse.json(
       {
-        error:
-          "Unable to start payment. Please try again.",
+        error: "Unable to start payment. Please try again.",
       },
       {
         status: 500,
